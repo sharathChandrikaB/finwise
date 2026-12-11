@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Budget, Challenge, CATEGORIES, Goal, money, Txn, UserChallenge } from "@/lib/types";
-import { Activity, ArrowDownLeft, ArrowUpRight, Bell, Bot, CalendarDays, Check, ChevronDown, CircleHelp, Download, FileUp, Goal as GoalIcon, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, Sparkles, Target, Trash2, TrendingDown, TrendingUp, Wallet, X } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowUpRight, Bell, Bot, CalendarDays, Check, ChevronDown, CircleHelp, Download, FileUp, Goal as GoalIcon, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, Sparkles, Target, Trash2, TrendingDown, TrendingUp, Wallet, X, Home, Utensils, CarFront, ShoppingBag, Zap, Film, HeartPulse, GraduationCap, Plane, MoreHorizontal } from "lucide-react";
 
 type Profile = { id: string; display_name: string; monthly_income: number; savings_target_pct: number; currency: string };
 type Tab = "overview" | "transactions" | "budgets" | "goals" | "challenges" | "assistant" | "settings";
-const today = () => new Date().toISOString().slice(0,10);
-const monthStart = () => new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);
+const localISODate = (date=new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+const today = () => localISODate();
+const monthStart = () => { const date=new Date(); date.setDate(1); return localISODate(date); };
 
 export default function FinwiseApp() {
   const supabase = useMemo(() => createClient(), []);
@@ -67,6 +68,7 @@ export default function FinwiseApp() {
   const monthIncome = currentTxns.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0);
   const income = Number(profile?.monthly_income||monthIncome||0);
   const saved = Math.max(0,income-monthExpenses);
+  const goalSavings = goals.reduce((sum,goal)=>sum+Number(goal.current_amount||0),0);
   const activeBudgets = budgets.filter(b=>b.period_start===monthStart());
   const overallBudget = activeBudgets.find(b=>b.category==="Overall");
   const budgetUsed = overallBudget ? monthExpenses/Number(overallBudget.limit_amount)*100 : 0;
@@ -156,6 +158,9 @@ export default function FinwiseApp() {
   const filtered=txns.filter(t=>(filter==="All"||t.type===filter.toLowerCase())&&(`${t.description} ${t.category}`.toLowerCase().includes(search.toLowerCase())));
   const recent=txns.slice(0,6);
   const spendByCategory=CATEGORIES.map(category=>({category,total:currentTxns.filter(t=>t.type==="expense"&&t.category===category).reduce((s,t)=>s+Number(t.amount),0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
+  const chartMonths=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;const rows=txns.filter(t=>t.transaction_date.startsWith(key));return {label:d.toLocaleDateString("en-IN",{month:"short"}),income:rows.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0),expense:rows.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0)};});
+  const chartCategories=spendByCategory.length>6?[...spendByCategory.slice(0,5),{category:"Other categories",total:spendByCategory.slice(5).reduce((sum,item)=>sum+item.total,0)}]:spendByCategory;
+
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileMenu?"open":""}`}>
@@ -169,13 +174,25 @@ export default function FinwiseApp() {
       <div className="page-content">
         {notice&&<div className="toast"><Check size={16}/>{notice}<button onClick={()=>setNotice("")}><X size={14}/></button></div>}
         {tab==="overview"&&<><div className="page-heading"><div><div className="eyebrow">YOUR FINANCIAL SNAPSHOT</div><h1>Good {new Date().getHours()<12?"morning":new Date().getHours()<17?"afternoon":"evening"}, {profile?.display_name?.split(" ")[0]||"there"} <span className="wave">✦</span></h1><p>Here’s what’s happening with your money this month.</p></div><button className="primary-btn" onClick={()=>{setForm({...form,type:"expense",amount:""});setModal("expense");}}><Plus size={17}/> Add transaction</button></div>
-        <section className="stats-grid"><Stat title="Monthly income" value={money(income)} icon={<ArrowDownLeft/>} tone="green" note="Your planned monthly income"/><Stat title="Total expenses" value={money(monthExpenses)} icon={<ArrowUpRight/>} tone="orange" note={`${currentTxns.filter(t=>t.type==="expense").length} transactions this month`}/><Stat title="Available balance" value={money(saved)} icon={<Wallet/>} tone="blue" note="Income minus recorded expenses"/><Stat title="Savings target" value={`${profile?.savings_target_pct||20}%`} icon={<Target/>} tone="purple" note={`${money(income*(Number(profile?.savings_target_pct||20)/100))} monthly target`}/></section>
-        <div className="content-grid"><section className="panel spending-panel"><div className="panel-head"><div><h2>Spending breakdown</h2><p>Where your money went this month</p></div><button className="text-btn" onClick={()=>setTab("transactions")}>View all ↗</button></div>
-          {spendByCategory.length?<div className="spend-list">{spendByCategory.slice(0,6).map(x=><div className="spend-row" key={x.category}><div className="spend-label"><span className="category-dot"></span><span>{x.category}</span><b>{money(x.total)}</b></div><div className="progress-track"><div className="progress-fill" style={{width:`${Math.min(100,x.total/Math.max(monthExpenses,1)*100)}%`}}/></div></div>)}</div>:<Empty title="No expenses yet" body="Add your first expense to see your spending breakdown."/>}
-          <div className="panel-foot"><span>Total recorded spending</span><strong>{money(monthExpenses)}</strong></div></section>
-          <section className="panel budget-panel"><div className="panel-head"><div><h2>Budget health</h2><p>Your monthly spending limit</p></div><button className="round-action" onClick={()=>setModal("budget")}><Plus size={17}/></button></div>
-            {overallBudget?<><div className="budget-total"><strong>{money(monthExpenses)}</strong><span>of {money(Number(overallBudget.limit_amount))}</span></div><div className="progress-track thick"><div className={`progress-fill ${budgetUsed>=100?"danger":budgetUsed>=75?"warning":""}`} style={{width:`${Math.min(100,budgetUsed)}%`}}/></div><div className="budget-meta"><span>{Math.round(budgetUsed)}% used</span><span>{money(Number(overallBudget.limit_amount)-monthExpenses)} remaining</span></div>{budgetUsed>=75&&<div className="alert-note"><Bell size={15}/>{budgetUsed>=100?"You have crossed your overall budget.":"You have used over 75% of your overall budget."}</div>}</>:<Empty title="Set your first budget" body="Create an overall or category limit to stay on track." action="Create budget" onAction={()=>setModal("budget")}/>}</section></div>
-        <section className="panel"><div className="panel-head"><div><h2>Recent transactions</h2><p>Your latest money movements</p></div><button className="text-btn" onClick={()=>setTab("transactions")}>See all transactions ↗</button></div><TransactionTable rows={recent} onDelete={deleteTransaction}/></section>
+        <section className="stats-grid overview-stats">
+          <Stat title="Monthly income" value={money(income)} icon={<ArrowDownLeft/>} tone="green" note={`${monthIncome>0?money(monthIncome)+" recorded":"Planned monthly income"}`} badge="INCOME"/>
+          <Stat title="Total expenses" value={money(monthExpenses)} icon={<ArrowUpRight/>} tone="orange" note={`${currentTxns.filter(t=>t.type==="expense").length} transactions this month`} badge="SPENDING"/>
+          <Stat title="Available balance" value={money(saved)} icon={<Wallet/>} tone="blue" note="Income minus recorded expenses" badge="BALANCE"/>
+          <Stat title="Total savings" value={money(goalSavings)} icon={<Target/>} tone="purple" note={`${goals.length} savings goals`} badge="SAVINGS"/>
+        </section>
+        <div className="content-grid overview-insights-grid">
+          <section className="panel spending-panel donut-panel">
+            <div className="panel-head"><div><h2>Spending breakdown</h2><p>Where your money went this month</p></div><button className="text-btn" onClick={()=>setTab("transactions")}>View all ↗</button></div>
+            {chartCategories.length?<SpendingDonut rows={chartCategories} total={monthExpenses}/>:<Empty title="No expenses yet" body="Add your first expense to see your spending breakdown."/>}
+            <div className="panel-foot"><span>Total recorded spending</span><strong>{money(monthExpenses)}</strong></div>
+          </section>
+          <section className="panel budget-panel">
+            <div className="panel-head"><div><h2>Budget health</h2><p>Your monthly spending limit</p></div><button className="round-action" onClick={()=>setModal("budget")}><Plus size={17}/></button></div>
+            {overallBudget?<><div className="budget-total"><strong>{money(monthExpenses)}</strong><span>of {money(Number(overallBudget.limit_amount))}</span></div><div className="progress-track thick"><div className={`progress-fill ${budgetUsed>=100?"danger":budgetUsed>=75?"warning":""}`} style={{width:`${Math.min(100,budgetUsed)}%`}}/></div><div className="budget-meta"><span>{Math.round(budgetUsed)}% used</span><span>{money(Number(overallBudget.limit_amount)-monthExpenses)} remaining</span></div>{budgetUsed>=75&&<div className="alert-note"><Bell size={15}/>{budgetUsed>=100?"You have crossed your overall budget.":"You have used over 75% of your overall budget."}</div>}</>:<Empty title="Set your first budget" body="Create an overall or category limit to stay on track." action="Create budget" onAction={()=>setModal("budget")}/>}
+          </section>
+        </div>
+        <section className="panel cashflow-panel"><div className="panel-head"><div><h2>Cash flow statistics</h2><p>Income vs expenses across the last six months of transaction history</p></div><span className="period-pill chart-range"><CalendarDays size={14}/> Last 6 months</span></div><CashFlowChart rows={chartMonths}/></section>
+        <section className="panel recent-panel"><div className="panel-head"><div><h2>Recent transactions</h2><p>Your latest money movements</p></div><button className="text-btn" onClick={()=>setTab("transactions")}>See all transactions ↗</button></div><TransactionTable rows={recent} onDelete={deleteTransaction}/></section>
         </>}
         {tab==="transactions"&&<><div className="page-heading"><div><div className="eyebrow">MONEY IN, MONEY OUT</div><h1>Transactions</h1><p>Track and understand every rupee.</p></div><div className="heading-actions"><label className="secondary-btn upload-btn"><FileUp size={16}/> Import CSV<input type="file" accept=".csv,text/csv" onChange={e=>e.target.files?.[0]&&importCsv(e.target.files[0])}/></label><button className="primary-btn" onClick={()=>setModal("expense")}><Plus size={17}/> Add transaction</button></div></div>
         <section className="panel"><div className="toolbar"><div className="search-box"><Search size={16}/><input placeholder="Search transactions…" value={search} onChange={e=>setSearch(e.target.value)}/></div><select value={filter} onChange={e=>setFilter(e.target.value)}><option>All</option><option>Expense</option><option>Income</option></select><button className="secondary-btn" onClick={exportData}><Download size={15}/> Export data</button></div><TransactionTable rows={filtered} onDelete={deleteTransaction}/></section></>}
@@ -196,8 +213,38 @@ export default function FinwiseApp() {
   </div>;
 }
 
-function Stat({title,value,icon,tone,note}:{title:string;value:string;icon:React.ReactNode;tone:string;note:string}){
-  return <div className="panel stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><div className="stat-title">{title}</div><strong>{value}</strong><small>{note}</small></div>;
+function Stat({title,value,icon,tone,note,badge}:{title:string;value:string;icon:React.ReactNode;tone:string;note:string;badge:string}){
+  return <div className={`panel stat-card stat-card-${tone}`}><div className="stat-top"><div className={`stat-icon ${tone}`}>{icon}</div><span className="stat-badge">{badge}</span></div><div className="stat-title">{title}</div><strong>{value}</strong><small>{note}</small></div>;
+}
+const categoryIcon=(category:string)=>{
+  const key=category.toLowerCase();
+  if(key.includes("food")||key.includes("dining"))return Utensils;
+  if(key.includes("grocer"))return ShoppingBag;
+  if(key.includes("transport"))return CarFront;
+  if(key.includes("shop"))return ShoppingBag;
+  if(key.includes("bill")||key.includes("utilit"))return Zap;
+  if(key.includes("entertain"))return Film;
+  if(key.includes("health"))return HeartPulse;
+  if(key.includes("education"))return GraduationCap;
+  if(key.includes("travel"))return Plane;
+  if(key.includes("home")||key.includes("housing"))return Home;
+  return MoreHorizontal;
+};
+const DONUT_COLORS=["#00d6a0","#f5a65b","#e8c547","#72a9f5","#b69aff","#e879a9"];
+function SpendingDonut({rows,total}:{rows:{category:string;total:number}[];total:number}){
+  const sum=rows.reduce((s,r)=>s+r.total,0);
+  const radius=68,circumference=2*Math.PI*radius;
+  let offset=0;
+  const segments=rows.map((row,i)=>{const length=sum>0?row.total/sum*circumference:0;const segment={...row,color:DONUT_COLORS[i%DONUT_COLORS.length],length,offset};offset+=length;return segment;});
+  return <div className="donut-layout"><div className="donut-visual"><svg viewBox="0 0 180 180" role="img" aria-label={`Spending breakdown totaling ${money(total)}`}><circle cx="90" cy="90" r={radius} fill="none" stroke="#1c3930" strokeWidth="19"/><g transform="rotate(-90 90 90)">{segments.map(s=><circle key={s.category} cx="90" cy="90" r={radius} fill="none" stroke={s.color} strokeWidth="19" strokeDasharray={`${Math.max(0,s.length-3)} ${circumference}`} strokeDashoffset={-s.offset} strokeLinecap="round"><title>{s.category}: {money(s.total)}</title></circle>)}</g><circle cx="90" cy="90" r="53" fill="#0d211b"/><text x="90" y="82" textAnchor="middle" className="donut-center-label">TOTAL SPENT</text><text x="90" y="104" textAnchor="middle" className="donut-center-value">{money(total)}</text></svg></div><div className="donut-legend">{segments.map(s=>{const Icon=categoryIcon(s.category);return <div className="donut-legend-row" key={s.category}><span className="donut-category-icon" style={{color:s.color,background:`${s.color}18`}}><Icon size={14}/></span><span className="donut-category-name">{s.category}</span><span className="donut-category-share">{sum?Math.round(s.total/sum*100):0}%</span><b>{money(s.total)}</b></div>;})}</div></div>;
+}
+function CashFlowChart({rows}:{rows:{label:string;income:number;expense:number}[]}){
+  const width=720,height=250,padX=34,padTop=22,padBottom=34;
+  const max=Math.max(1,...rows.flatMap(r=>[r.income,r.expense]));
+  const plotH=height-padTop-padBottom,plotW=width-padX*2;
+  const point=(value:number,index:number)=>({x:padX+(rows.length<=1?plotW/2:index*plotW/(rows.length-1)),y:padTop+plotH-(value/max)*plotH});
+  const path=(key:"income"|"expense")=>rows.map((r,i)=>{const p=point(r[key],i);return `${i?"L":"M"} ${p.x} ${p.y}`;}).join(" ");
+  return rows.every(r=>r.income===0&&r.expense===0)?<Empty title="Not enough transaction history" body="Add or import dated transactions to see your six-month cash-flow trend."/>:<div className="cashflow-chart"><div className="chart-legend"><span><i className="legend-dot income-dot"/>Income</span><span><i className="legend-dot expense-dot"/>Expenses</span></div><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Six month income and expense trend"><defs><linearGradient id="income-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#00d6a0" stopOpacity=".22"/><stop offset="100%" stopColor="#00d6a0" stopOpacity="0"/></linearGradient><linearGradient id="expense-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#f5a65b" stopOpacity=".16"/><stop offset="100%" stopColor="#f5a65b" stopOpacity="0"/></linearGradient></defs>{[0,.33,.66,1].map((f,i)=>{const y=padTop+plotH*f;return <line key={i} x1={padX} x2={width-padX} y1={y} y2={y} stroke="#1c3930" strokeDasharray="3 5"/>;})}<path d={`${path("income")} L ${padX+plotW} ${padTop+plotH} L ${padX} ${padTop+plotH} Z`} fill="url(#income-fill)"/><path d={`${path("expense")} L ${padX+plotW} ${padTop+plotH} L ${padX} ${padTop+plotH} Z`} fill="url(#expense-fill)"/><path d={path("income")} fill="none" stroke="#00d6a0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><path d={path("expense")} fill="none" stroke="#f5a65b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>{rows.map((r,i)=>{const a=point(r.income,i),b=point(r.expense,i);return <g key={r.label}><circle cx={a.x} cy={a.y} r="4" fill="#071511" stroke="#00d6a0" strokeWidth="2"/><circle cx={b.x} cy={b.y} r="4" fill="#071511" stroke="#f5a65b" strokeWidth="2"/><text x={a.x} y={height-10} textAnchor="middle" className="chart-axis-label">{r.label}</text><title>{r.label}: income {money(r.income)}, expenses {money(r.expense)}</title></g>;})}</svg><div className="chart-summary"><span>Income <b>{money(rows.reduce((s,r)=>s+r.income,0))}</b></span><span>Expenses <b>{money(rows.reduce((s,r)=>s+r.expense,0))}</b></span></div></div>;
 }
 function Empty({title,body,action,onAction}:{title:string;body:string;action?:string;onAction?:()=>void}){
   return <div className="empty-state"><div className="empty-symbol"><Wallet size={20}/></div><strong>{title}</strong><p>{body}</p>{action&&<button className="text-btn" onClick={onAction}>{action} →</button>}</div>;
