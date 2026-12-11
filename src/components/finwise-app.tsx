@@ -68,6 +68,7 @@ export default function FinwiseApp() {
   const monthIncome = currentTxns.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0);
   const income = Number(profile?.monthly_income||monthIncome||0);
   const saved = Math.max(0,income-monthExpenses);
+  const goalSavings = goals.reduce((sum,goal)=>sum+Number(goal.current_amount||0),0);
   const activeBudgets = budgets.filter(b=>b.period_start===monthStart());
   const overallBudget = activeBudgets.find(b=>b.category==="Overall");
   const budgetUsed = overallBudget ? monthExpenses/Number(overallBudget.limit_amount)*100 : 0;
@@ -177,7 +178,7 @@ export default function FinwiseApp() {
           <Stat title="Monthly income" value={money(income)} icon={<ArrowDownLeft/>} tone="green" note={`${monthIncome>0?money(monthIncome)+" recorded":"Planned monthly income"}`} badge="INCOME"/>
           <Stat title="Total expenses" value={money(monthExpenses)} icon={<ArrowUpRight/>} tone="orange" note={`${currentTxns.filter(t=>t.type==="expense").length} transactions this month`} badge="SPENDING"/>
           <Stat title="Available balance" value={money(saved)} icon={<Wallet/>} tone="blue" note="Income minus recorded expenses" badge="BALANCE"/>
-          <Stat title="Savings target" value={`${profile?.savings_target_pct||20}%`} icon={<Target/>} tone="purple" note={`${money(income*(Number(profile?.savings_target_pct||20)/100))} monthly target`} badge="GOAL"/>
+          <Stat title="Total savings" value={money(goalSavings)} icon={<Target/>} tone="purple" note={`${goals.length} savings goals`} badge="SAVINGS"/>
         </section>
         <div className="content-grid overview-insights-grid">
           <section className="panel spending-panel donut-panel">
