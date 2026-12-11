@@ -157,7 +157,7 @@ export default function FinwiseApp() {
   const recent=txns.slice(0,6);
   const spendByCategory=CATEGORIES.map(category=>({category,total:currentTxns.filter(t=>t.type==="expense"&&t.category===category).reduce((s,t)=>s+Number(t.amount),0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
   const chartMonths=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;const rows=txns.filter(t=>t.transaction_date.startsWith(key));return {label:d.toLocaleDateString("en-IN",{month:"short"}),income:rows.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0),expense:rows.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0)};});
-  const chartCategories=spendByCategory.slice(0,6);
+  const chartCategories=spendByCategory.length>6?[...spendByCategory.slice(0,5),{category:"Other categories",total:spendByCategory.slice(5).reduce((sum,item)=>sum+item.total,0)}]:spendByCategory;
 
 
   return <div className="app-shell">
