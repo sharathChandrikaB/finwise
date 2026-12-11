@@ -7,8 +7,9 @@ import { Activity, ArrowDownLeft, ArrowUpRight, Bell, Bot, CalendarDays, Check, 
 
 type Profile = { id: string; display_name: string; monthly_income: number; savings_target_pct: number; currency: string };
 type Tab = "overview" | "transactions" | "budgets" | "goals" | "challenges" | "assistant" | "settings";
-const today = () => new Date().toISOString().slice(0,10);
-const monthStart = () => new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);
+const localISODate = (date=new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+const today = () => localISODate();
+const monthStart = () => { const date=new Date(); date.setDate(1); return localISODate(date); };
 
 export default function FinwiseApp() {
   const supabase = useMemo(() => createClient(), []);
@@ -242,7 +243,6 @@ function CashFlowChart({rows}:{rows:{label:string;income:number;expense:number}[
   const plotH=height-padTop-padBottom,plotW=width-padX*2;
   const point=(value:number,index:number)=>({x:padX+(rows.length<=1?plotW/2:index*plotW/(rows.length-1)),y:padTop+plotH-(value/max)*plotH});
   const path=(key:"income"|"expense")=>rows.map((r,i)=>{const p=point(r[key],i);return `${i?"L":"M"} ${p.x} ${p.y}`;}).join(" ");
-  const fmt=(v:number)=>v>=100000?`${(v/100000).toFixed(1)}L`:v>=1000?`${(v/1000).toFixed(0)}k`:String(Math.round(v));
   return rows.every(r=>r.income===0&&r.expense===0)?<Empty title="Not enough transaction history" body="Add or import dated transactions to see your six-month cash-flow trend."/>:<div className="cashflow-chart"><div className="chart-legend"><span><i className="legend-dot income-dot"/>Income</span><span><i className="legend-dot expense-dot"/>Expenses</span></div><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Six month income and expense trend"><defs><linearGradient id="income-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#00d6a0" stopOpacity=".22"/><stop offset="100%" stopColor="#00d6a0" stopOpacity="0"/></linearGradient><linearGradient id="expense-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#f5a65b" stopOpacity=".16"/><stop offset="100%" stopColor="#f5a65b" stopOpacity="0"/></linearGradient></defs>{[0,.33,.66,1].map((f,i)=>{const y=padTop+plotH*f;return <line key={i} x1={padX} x2={width-padX} y1={y} y2={y} stroke="#1c3930" strokeDasharray="3 5"/>;})}<path d={`${path("income")} L ${padX+plotW} ${padTop+plotH} L ${padX} ${padTop+plotH} Z`} fill="url(#income-fill)"/><path d={`${path("expense")} L ${padX+plotW} ${padTop+plotH} L ${padX} ${padTop+plotH} Z`} fill="url(#expense-fill)"/><path d={path("income")} fill="none" stroke="#00d6a0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/><path d={path("expense")} fill="none" stroke="#f5a65b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>{rows.map((r,i)=>{const a=point(r.income,i),b=point(r.expense,i);return <g key={r.label}><circle cx={a.x} cy={a.y} r="4" fill="#071511" stroke="#00d6a0" strokeWidth="2"/><circle cx={b.x} cy={b.y} r="4" fill="#071511" stroke="#f5a65b" strokeWidth="2"/><text x={a.x} y={height-10} textAnchor="middle" className="chart-axis-label">{r.label}</text><title>{r.label}: income {money(r.income)}, expenses {money(r.expense)}</title></g>;})}</svg><div className="chart-summary"><span>Income <b>{money(rows.reduce((s,r)=>s+r.income,0))}</b></span><span>Expenses <b>{money(rows.reduce((s,r)=>s+r.expense,0))}</b></span></div></div>;
 }
 function Empty({title,body,action,onAction}:{title:string;body:string;action?:string;onAction?:()=>void}){
